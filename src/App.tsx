@@ -53,7 +53,7 @@ export default function App() {
           {replayActive && (
             <ReplayPanel
               replayStep={replayStep}
-              totalSteps={solutionSteps.length}
+              steps={solutionSteps}
               showCandidates={showCandidates}
               onShowCandidatesChange={setShowCandidates}
               onReplayStepChange={setReplayStep}

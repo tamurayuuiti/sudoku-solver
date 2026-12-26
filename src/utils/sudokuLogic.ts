@@ -1,10 +1,8 @@
-import type { Board, Candidates, SolutionStep } from "@/types";
+import type { Board, Candidates, EliminationTechnique } from "@/types";
 import {
   blockCellIndices,
   blockOrigin,
   colCellIndices,
-  eliminateCandidate,
-  eliminateCandidateFromCells,
   getAllUnits,
   rowCellIndices,
   usedNumbersAt,
@@ -65,8 +63,55 @@ function getBasicCandidates(board: Board, index: number): number[] {
   return possible;
 }
 
-/** Naked Pairs / Triples elimination. Mutates `candidates` in place. */
-function solveNakedSubsets(candidates: Candidates): boolean {
+/** 候補を除いた理由。cells は根拠になるマス。 */
+export interface Elimination {
+  technique: EliminationTechnique;
+  cells: number[];
+}
+
+/** 候補と、行・列・ブロックの重複以外の理由で除いた候補の記録。 */
+export interface TracedCandidates {
+  candidates: Candidates;
+  /** キーは eliminationKey(index, num)。 */
+  eliminations: Map<number, Elimination>;
+}
+
+export function eliminationKey(index: number, num: number): number {
+  return index * 10 + num;
+}
+
+/** 指定セルの候補から num を除き、理由を記録する。実際に除いた場合は true を返す。 */
+function eliminateCandidate(
+  { candidates, eliminations }: TracedCandidates,
+  index: number,
+  num: number,
+  reason: Elimination,
+): boolean {
+  const cell = candidates[index];
+  if (!cell?.includes(num)) return false;
+  candidates[index] = cell.filter((n) => n !== num);
+  eliminations.set(eliminationKey(index, num), reason);
+  return true;
+}
+
+/** targetIndices のうち、根拠のマス（reason.cells）以外から num を除く。 */
+function eliminateCandidateFromCells(
+  state: TracedCandidates,
+  targetIndices: number[],
+  num: number,
+  reason: Elimination,
+): boolean {
+  let changed = false;
+  for (const index of targetIndices) {
+    if (reason.cells.includes(index)) continue;
+    if (eliminateCandidate(state, index, num, reason)) changed = true;
+  }
+  return changed;
+}
+
+/** Naked Pairs / Triples elimination. Mutates `state` in place. */
+function solveNakedSubsets(state: TracedCandidates): boolean {
+  const { candidates } = state;
   let changed = false;
   for (const unit of UNITS) {
     const potentialCells: { index: number; cands: number[] }[] = [];
@@ -84,9 +129,9 @@ function solveNakedSubsets(candidates: Candidates): boolean {
         const a = pairCells[i];
         const b = pairCells[j];
         if (a.cands[0] === b.cands[0] && a.cands[1] === b.cands[1]) {
-          const indices = [a.index, b.index];
+          const reason: Elimination = { technique: "nakedPairs", cells: [a.index, b.index] };
           for (const num of a.cands) {
-            if (eliminateCandidateFromCells(candidates, unit, indices, num)) changed = true;
+            if (eliminateCandidateFromCells(state, unit, num, reason)) changed = true;
           }
         }
       }
@@ -101,9 +146,12 @@ function solveNakedSubsets(candidates: Candidates): boolean {
             const union = new Set<number>();
             group.forEach((g) => g.cands.forEach((n) => union.add(n)));
             if (union.size === 3) {
-              const indices = group.map((g) => g.index);
+              const reason: Elimination = {
+                technique: "nakedTriples",
+                cells: group.map((g) => g.index),
+              };
               for (const num of union) {
-                if (eliminateCandidateFromCells(candidates, unit, indices, num)) changed = true;
+                if (eliminateCandidateFromCells(state, unit, num, reason)) changed = true;
               }
             }
           }
@@ -115,7 +163,8 @@ function solveNakedSubsets(candidates: Candidates): boolean {
 }
 
 /** Locked Candidates Type 2 (Claiming): Line -> Block elimination. */
-function solveLockedCandidatesClaiming(candidates: Candidates): boolean {
+function solveLockedCandidatesClaiming(state: TracedCandidates): boolean {
+  const { candidates } = state;
   let changed = false;
 
   // Rows
@@ -132,6 +181,10 @@ function solveLockedCandidatesClaiming(candidates: Candidates): boolean {
       if (blockColIndices.size === 1) {
         const blockCol = [...blockColIndices][0];
         const { startRow } = blockOrigin(r, 0);
+        const reason: Elimination = {
+          technique: "lockedCandidates",
+          cells: cols.map((c) => r * 9 + c),
+        };
         const startCol = blockCol * 3;
 
         for (let br = 0; br < 3; br++) {
@@ -139,7 +192,7 @@ function solveLockedCandidatesClaiming(candidates: Candidates): boolean {
             const targetR = startRow + br;
             const targetC = startCol + bc;
             if (targetR === r) continue;
-            if (eliminateCandidate(candidates, targetR * 9 + targetC, num)) changed = true;
+            if (eliminateCandidate(state, targetR * 9 + targetC, num, reason)) changed = true;
           }
         }
       }
@@ -160,6 +213,10 @@ function solveLockedCandidatesClaiming(candidates: Candidates): boolean {
       if (blockRowIndices.size === 1) {
         const blockRow = [...blockRowIndices][0];
         const { startCol } = blockOrigin(0, c);
+        const reason: Elimination = {
+          technique: "lockedCandidates",
+          cells: rows.map((r) => r * 9 + c),
+        };
         const startRow = blockRow * 3;
 
         for (let br = 0; br < 3; br++) {
@@ -167,7 +224,7 @@ function solveLockedCandidatesClaiming(candidates: Candidates): boolean {
             const targetR = startRow + br;
             const targetC = startCol + bc;
             if (targetC === c) continue;
-            if (eliminateCandidate(candidates, targetR * 9 + targetC, num)) changed = true;
+            if (eliminateCandidate(state, targetR * 9 + targetC, num, reason)) changed = true;
           }
         }
       }
@@ -176,16 +233,41 @@ function solveLockedCandidatesClaiming(candidates: Candidates): boolean {
   return changed;
 }
 
-/** Computes fully-reduced candidates for every empty cell using iterative logic passes. */
-export function getAllSmartCandidates(board: Board): Candidates {
-  const candidates: Candidates = Array(81).fill(null);
+/** 「このマスにこの数字は入らない」と分かったこと。 */
+export interface ExcludedCandidate {
+  index: number;
+  value: number;
+}
 
-  // 1. Basic candidates
-  for (let i = 0; i < 81; i++) {
-    if (board[i] === 0) candidates[i] = getBasicCandidates(board, i);
+/** 行・列・ブロックの重複と、excluded だけを除いた候補を求める。 */
+export function getTracedBasicCandidates(
+  board: Board,
+  excluded: ExcludedCandidate[] = [],
+): TracedCandidates {
+  const state: TracedCandidates = {
+    candidates: board.map((value, i) => (value === 0 ? getBasicCandidates(board, i) : null)),
+    eliminations: new Map(),
+  };
+  for (const { index, value } of excluded) {
+    eliminateCandidate(state, index, value, { technique: "contradiction", cells: [index] });
   }
+  return state;
+}
 
-  // 2. Iterative reduction
+/** Computes fully-reduced candidates for every empty cell using iterative logic passes. */
+export function getAllSmartCandidates(
+  board: Board,
+  excluded: ExcludedCandidate[] = [],
+): Candidates {
+  const state = getTracedBasicCandidates(board, excluded);
+  reduceCandidates(state);
+  return state.candidates;
+}
+
+/** 論理解法で、候補をこれ以上減らせなくなるまで絞る。Mutates `state` in place. */
+export function reduceCandidates(state: TracedCandidates): void {
+  const { candidates } = state;
+
   let changed = true;
   let loopCount = 0;
   while (changed && loopCount < 20) {
@@ -201,11 +283,12 @@ export function getAllSmartCandidates(board: Board): Candidates {
       for (let num = 1; num <= 9; num++) {
         const possibleCells = cells.filter((idx) => candidates[idx]?.includes(num));
         if (possibleCells.length <= 1 || possibleCells.length > 3) continue;
+        const reason: Elimination = { technique: "lockedCandidates", cells: possibleCells };
 
         const rows = new Set(possibleCells.map((idx) => Math.floor(idx / 9)));
         if (rows.size === 1) {
           const r = [...rows][0];
-          if (eliminateCandidateFromCells(candidates, rowCellIndices(r), cells, num)) {
+          if (eliminateCandidateFromCells(state, rowCellIndices(r), num, reason)) {
             changed = true;
           }
         }
@@ -213,7 +296,7 @@ export function getAllSmartCandidates(board: Board): Candidates {
         const cols = new Set(possibleCells.map((idx) => idx % 9));
         if (cols.size === 1) {
           const c = [...cols][0];
-          if (eliminateCandidateFromCells(candidates, colCellIndices(c), cells, num)) {
+          if (eliminateCandidateFromCells(state, colCellIndices(c), num, reason)) {
             changed = true;
           }
         }
@@ -221,114 +304,13 @@ export function getAllSmartCandidates(board: Board): Candidates {
     }
 
     // B. Locked Candidates Type 2 (Claiming)
-    if (solveLockedCandidatesClaiming(candidates)) {
+    if (solveLockedCandidatesClaiming(state)) {
       changed = true;
     }
 
     // C. Naked Subsets
-    if (solveNakedSubsets(candidates)) {
+    if (solveNakedSubsets(state)) {
       changed = true;
     }
   }
-  return candidates;
-}
-
-/** Hidden Single: mutates board + steps if found. Returns true if a step was applied. */
-function applyHiddenSingle(
-  board: Board,
-  steps: SolutionStep[],
-  num: number,
-  allCandidates: Candidates,
-): boolean {
-  for (const region of UNITS) {
-    let alreadyHas = false;
-    const possibleCells: number[] = [];
-    for (const idx of region) {
-      if (board[idx] === num) {
-        alreadyHas = true;
-        break;
-      }
-      if (board[idx] === 0 && allCandidates[idx]?.includes(num)) {
-        possibleCells.push(idx);
-      }
-    }
-    if (!alreadyHas && possibleCells.length === 1) {
-      const targetIdx = possibleCells[0];
-      board[targetIdx] = num;
-      steps.push({ index: targetIdx, value: num, method: "logic" });
-      return true;
-    }
-  }
-  return false;
-}
-
-/** Replays the backtracking solution as a sequence of human-style logical steps + guesses. */
-export function generateStepsWithSmartLogic(initialBoard: Board, finalBoard: Board): SolutionStep[] {
-  const currentBoard = [...initialBoard];
-  const steps: SolutionStep[] = [];
-  let emptyCount = currentBoard.filter((n) => n === 0).length;
-  let loopGuard = 0;
-
-  while (emptyCount > 0 && loopGuard < 1000) {
-    loopGuard++;
-
-    const candidates = getAllSmartCandidates(currentBoard);
-
-    // Strategy 1: Naked Single
-    let foundNakedSingle = false;
-    for (let i = 0; i < 81; i++) {
-      const c = candidates[i];
-      if (currentBoard[i] === 0 && c && c.length === 1) {
-        const val = c[0];
-        currentBoard[i] = val;
-        steps.push({ index: i, value: val, method: "logic" });
-        emptyCount--;
-        foundNakedSingle = true;
-      }
-    }
-    if (foundNakedSingle) continue;
-
-    // Strategy 2: Hidden Single
-    let foundHiddenSingle = false;
-    for (let num = 1; num <= 9; num++) {
-      if (applyHiddenSingle(currentBoard, steps, num, candidates)) {
-        emptyCount--;
-        foundHiddenSingle = true;
-        break;
-      }
-    }
-    if (foundHiddenSingle) continue;
-
-    // Fallback (Guess): pick the cell with fewest candidates
-    let bestCell = -1;
-    let minCandidates = 10;
-    for (let i = 0; i < 81; i++) {
-      const c = candidates[i];
-      if (currentBoard[i] === 0 && c) {
-        const len = c.length;
-        if (len > 0 && len < minCandidates) {
-          minCandidates = len;
-          bestCell = i;
-        }
-      }
-    }
-
-    if (bestCell !== -1) {
-      const correctVal = finalBoard[bestCell];
-      currentBoard[bestCell] = correctVal;
-      steps.push({ index: bestCell, value: correctVal, method: "guess" });
-      emptyCount--;
-    } else {
-      for (let i = 0; i < 81; i++) {
-        if (currentBoard[i] === 0) {
-          const correctVal = finalBoard[i];
-          currentBoard[i] = correctVal;
-          steps.push({ index: i, value: correctVal, method: "guess" });
-          emptyCount--;
-          break;
-        }
-      }
-    }
-  }
-  return steps;
 }

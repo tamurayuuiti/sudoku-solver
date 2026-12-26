@@ -1,28 +1,33 @@
+import type { SolutionStep } from "@/types";
+import { describeReplay } from "@/utils/stepText";
+
 /**
  * ソルバー実行後のリプレイ操作 UI。
- * 現在のステップ位置・候補メモ表示の ON/OFF・凡例をまとめて扱う。
+ * 現在のステップ位置とその理由・候補メモ表示の ON/OFF・凡例をまとめて扱う。
  * replayActive が false の間は親側で非表示にするため、この中では常に表示状態を前提とする。
  */
 export function ReplayPanel({
   replayStep,
-  totalSteps,
+  steps,
   showCandidates,
   onShowCandidatesChange,
   onReplayStepChange,
 }: {
   replayStep: number;
-  totalSteps: number;
+  steps: SolutionStep[];
   showCandidates: boolean;
   onShowCandidatesChange: (next: boolean) => void;
   onReplayStepChange: (next: number) => void;
 }) {
+  const { title, text } = describeReplay(steps, replayStep);
+
   return (
     <div className="mb-6 bg-slate-50 p-4 rounded-lg border border-slate-200 transition-all animate-pop">
       <div className="flex justify-between items-center mb-3">
         <div className="text-xs font-bold text-slate-500 flex items-center">
           REPLAY
           <span className="ml-2 text-indigo-600 font-mono bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">
-            {replayStep} / {totalSteps}
+            {replayStep} / {steps.length}
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -42,11 +47,17 @@ export function ReplayPanel({
       <input
         type="range"
         min={0}
-        max={totalSteps}
+        max={steps.length}
         value={replayStep}
         onChange={(e) => onReplayStepChange(parseInt(e.target.value, 10))}
         className="w-full h-6 focus:outline-none block sudoku-range"
       />
+
+      {/* 手順ごとに行数が変わってもレイアウトが動かないよう、高さを確保しておく */}
+      <div className="mt-2 min-h-20 text-xs leading-relaxed text-slate-600">
+        <p className="font-bold text-slate-700">{title}</p>
+        <p>{text}</p>
+      </div>
 
       <div className="flex justify-center gap-4 mt-2 text-[10px]">
         <div className="flex items-center gap-1">
@@ -55,7 +66,15 @@ export function ReplayPanel({
         </div>
         <div className="flex items-center gap-1">
           <span className="w-3 h-3 bg-orange-500 rounded-sm" />
-          <span className="text-slate-600">推測・総当り</span>
+          <span className="text-slate-600">推測</span>
+        </div>
+        <div className="flex items-center gap-1">
+          <span className="w-3 h-3 bg-amber-300 rounded-sm" />
+          <span className="text-slate-600">対象</span>
+        </div>
+        <div className="flex items-center gap-1">
+          <span className="w-3 h-3 bg-amber-100 border border-amber-300 rounded-sm" />
+          <span className="text-slate-600">根拠</span>
         </div>
       </div>
     </div>

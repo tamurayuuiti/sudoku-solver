@@ -1,4 +1,4 @@
-import type { CellVariant } from "@/types";
+import type { CellRenderInfo, CellVariant } from "@/types";
 
 // ============================================================
 //  Cell rendering helpers (pure functions, no React dependency)
@@ -47,7 +47,7 @@ export function getFilledTextClasses(variant: CellVariant, isError: boolean): st
 }
 
 /**
- * セル背景色を「選択中 > 入力エラー > 同じ数字 > 同じ行/列/ブロック(Peer) > 確定方法 > 通常」
+ * セル背景色を「リプレイの手順 > 選択中 > 入力エラー > 同じ数字 > 同じ行/列/ブロック(Peer) > 確定方法 > 通常」
  * の優先順位で1つだけ決定する。bg-* を複数同時に付けると Tailwind の生成順依存で
  * どちらが勝つか読めなくなるため、必ずこの関数の戻り値ひとつだけを bg クラスとして使う。
  */
@@ -57,7 +57,10 @@ export function getCellBackgroundClass(
   isSelected: boolean,
   isPeer: boolean,
   isSameValue: boolean,
+  highlight: CellRenderInfo["highlight"],
 ): string {
+  if (highlight === "target") return "bg-amber-300";
+  if (highlight === "basis") return "bg-amber-100";
   if (isSelected) return "bg-indigo-50";
   if (isError) return "bg-red-100";
   if (isSameValue) return "bg-indigo-100/70";

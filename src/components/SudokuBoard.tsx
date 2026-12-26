@@ -40,7 +40,14 @@ function SudokuCell({
   onClick: () => void;
 }) {
   const isEmpty = info.value === 0;
-  const bgClass = getCellBackgroundClass(info.variant, info.isError, isSelected, isPeer, isSameValue);
+  const bgClass = getCellBackgroundClass(
+    info.variant,
+    info.isError,
+    isSelected,
+    isPeer,
+    isSameValue,
+    info.highlight,
+  );
   const outlineClass = getSelectionOutlineClasses(isSelected);
 
   return (
@@ -56,9 +63,11 @@ function SudokuCell({
           {Array.from({ length: 9 }, (_, i) => i + 1).map((num) => (
             <span
               key={num}
-              className="flex items-center justify-center text-[clamp(8px,2vw,10px)] leading-none text-slate-400"
+              className={`flex items-center justify-center text-[clamp(8px,2vw,10px)] leading-none ${
+                num === info.eliminatedCandidate ? "font-bold text-red-600 line-through" : "text-slate-400"
+              }`}
             >
-              {info.candidates!.includes(num) ? num : ""}
+              {info.candidates!.includes(num) || num === info.eliminatedCandidate ? num : ""}
             </span>
           ))}
         </div>
@@ -96,14 +105,17 @@ export function SudokuBoard({
   selectedCell: number | null;
   onCellClick: (index: number) => void;
 }) {
+  // 手順の対象と根拠を見やすくするため、その間は選択セルに関連するハイライトを出さない
+  const isExplaining = cellInfos.some((info) => info.highlight !== undefined);
   const selectedValue = selectedCell !== null ? cellInfos[selectedCell].value : 0;
 
   return (
     <div className="relative grid grid-cols-9 auto-rows-fr aspect-square border-2 border-slate-700 bg-white mb-6 select-none">
       {cellInfos.map((info, i) => {
         const isSelected = i === selectedCell;
-        const isPeer = !isSelected && selectedCell !== null && arePeers(i, selectedCell);
-        const isSameValue = !isSelected && selectedValue !== 0 && info.value === selectedValue;
+        const isPeer = !isExplaining && !isSelected && selectedCell !== null && arePeers(i, selectedCell);
+        const isSameValue =
+          !isExplaining && !isSelected && selectedValue !== 0 && info.value === selectedValue;
 
         return (
           <SudokuCell
