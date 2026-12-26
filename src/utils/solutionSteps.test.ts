@@ -75,8 +75,8 @@ describe("describeReplay", () => {
     ];
 
     expect(describeReplay(steps, 1)).toEqual({
-      title: "Hidden Single：1行1列は 5",
-      text: "Naked Pairsで候補を絞ると、上段の左のブロックで 5 が入るマスはここだけです。",
+      title: "唯一のマス：1行1列は 5",
+      text: "「2マスの組」で候補を絞ると、上段の左のブロックで 5 が入るマスはここだけです。",
     });
     expect(describeReplay(steps, 2)).toEqual({
       title: "仮定と矛盾：9行9列は 3 ではない",

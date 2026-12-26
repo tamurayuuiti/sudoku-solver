@@ -132,14 +132,14 @@ npm run lint
 
 採用している主な手法は以下の通りです。
 
-- Naked Single
-- Hidden Single
-- Locked Candidates
+- 唯一の数字（Naked Single）
+- 唯一のマス（Hidden Single）
+- 行・列とブロックの重なり（Locked Candidates）
   - Pointing
   - Claiming
-- Naked Pairs
-- Naked Triples
-- 仮定と矛盾（仮に数字を入れて Naked Single と Hidden Single だけで進め、行き詰まったらその数字を除く）
+- 2マスの組（Naked Pairs）
+- 3マスの組（Naked Triples）
+- 仮定と矛盾（仮に数字を入れて「唯一の数字」と「唯一のマス」だけで進め、行き詰まったらその数字を除く）
 - Backtracking
 
 ### 解法リプレイ

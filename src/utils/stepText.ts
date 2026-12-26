@@ -6,9 +6,9 @@ import { toRowCol } from "./sudokuUnits";
 // ============================================================
 
 const TECHNIQUE_NAMES: Record<EliminationTechnique, string> = {
-  lockedCandidates: "Locked Candidates",
-  nakedPairs: "Naked Pairs",
-  nakedTriples: "Naked Triples",
+  lockedCandidates: "行・列とブロックの重なり",
+  nakedPairs: "2マスの組",
+  nakedTriples: "3マスの組",
   contradiction: "仮定と矛盾",
 };
 
@@ -32,7 +32,7 @@ function unitName(unit: number): string {
 
 function viaText(via: EliminationTechnique[]): string {
   if (via.length === 0) return "";
-  return `${via.map((technique) => TECHNIQUE_NAMES[technique]).join("、")}で候補を絞ると、`;
+  return `${via.map((technique) => `「${TECHNIQUE_NAMES[technique]}」`).join("")}で候補を絞ると、`;
 }
 
 export function describeStep({ index, value, reason }: SolutionStep): StepDescription {
@@ -40,12 +40,12 @@ export function describeStep({ index, value, reason }: SolutionStep): StepDescri
   switch (reason.type) {
     case "nakedSingle":
       return {
-        title: `Naked Single：${cell}は ${value}`,
+        title: `唯一の数字：${cell}は ${value}`,
         text: `${viaText(reason.via)}このマスに入る数字は ${value} だけです。`,
       };
     case "hiddenSingle":
       return {
-        title: `Hidden Single：${cell}は ${value}`,
+        title: `唯一のマス：${cell}は ${value}`,
         text: `${viaText(reason.via)}${unitName(reason.unit)}で ${value} が入るマスはここだけです。`,
       };
     case "contradiction": {
