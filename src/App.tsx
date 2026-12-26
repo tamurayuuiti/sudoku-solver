@@ -1,10 +1,10 @@
-import { useSudokuBoard } from "./hooks/useSudokuBoard";
-import { Header } from "./components/Header";
-import { StatusBar } from "./components/StatusBar";
-import { SudokuBoard } from "./components/SudokuBoard";
-import { ReplayPanel } from "./components/ReplayPanel";
-import { ToolPalette } from "./components/ToolPalette";
-import { ActionBar } from "./components/ActionBar";
+import { useSudokuBoard } from "@/hooks/useSudokuBoard";
+import { Header } from "@/components/Header";
+import { StatusBar } from "@/components/StatusBar";
+import { SudokuBoard } from "@/components/SudokuBoard";
+import { ReplayPanel } from "@/components/ReplayPanel";
+import { ToolPalette } from "@/components/ToolPalette";
+import { ActionBar } from "@/components/ActionBar";
 
 /**
  * アプリ全体の Container Component。

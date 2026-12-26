@@ -1,4 +1,4 @@
-import type { StatusMessage } from "../types";
+import type { StatusMessage } from "@/types";
 
 /**
  * 盤面操作・ソルバー実行結果のステータスメッセージを1行で表示する。
