@@ -18,14 +18,18 @@ import type { CellRenderInfo, CellVariant } from "@/types";
  *
  * 全セルの border を「1px の薄い線のみ」に統一することで、81マスすべての
  * border-box が完全に均一になり、この不整合が構造的に解消される。
+ *
+ * マスどうしの境目の線は、左側（上側）のマスだけが引く。両側のマスが引くと、
+ * マスの幅が整数pxにならないときの丸めで、2本の線が離れたり重なったりして
+ * 太さがばらつくため。盤面の外周は SudokuBoard の外枠が受け持つ。
  */
 export function getCellBorderClasses(index: number): string {
   const col = index % 9;
   const row = Math.floor(index / 9);
-  const classes: string[] = ["border-t", "border-l", "border-slate-300"];
+  const classes: string[] = ["border-slate-300"];
 
-  if (col !== 8) classes.push("border-r", "border-r-slate-300");
-  if (row !== 8) classes.push("border-b", "border-b-slate-300");
+  if (col !== 8) classes.push("border-r");
+  if (row !== 8) classes.push("border-b");
 
   return classes.join(" ");
 }

@@ -7,7 +7,8 @@ body {
   touch-action: manipulation;
 }
 
-/* セルの出現アニメーション */
+/* セルの出現アニメーション。
+   forwards を付けると、終了後も transform が残ってマスの描画位置がずれ、境目の線が乱れる */
 @keyframes pop-in {
   0% {
     transform: scale(0.8);
@@ -19,7 +20,7 @@ body {
   }
 }
 .animate-pop {
-  animation: pop-in 0.15s ease-out forwards;
+  animation: pop-in 0.15s ease-out;
 }
 
 /* リプレイスライダー（ネイティブ range のつまみ／トラックは Tailwind ユーティリティでは表現できないため維持） */
