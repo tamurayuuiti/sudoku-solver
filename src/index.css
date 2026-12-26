@@ -2,12 +2,19 @@
 
 @import "tailwindcss";
 
+/* 縦スクロールバーの有無で全体が横にずれないよう、場所を常に空けておく。
+   空けた場所には html の背景が出るため、画面の背景と同じ色にする */
+html {
+  scrollbar-gutter: stable;
+  background-color: var(--color-slate-50);
+}
+
 body {
   font-family: "Noto Sans JP", sans-serif;
   touch-action: manipulation;
 }
 
-/* セルの出現アニメーション */
+/* 数字などの出現アニメーション */
 @keyframes pop-in {
   0% {
     transform: scale(0.8);
@@ -19,7 +26,7 @@ body {
   }
 }
 .animate-pop {
-  animation: pop-in 0.15s ease-out forwards;
+  animation: pop-in 0.15s ease-out;
 }
 
 /* リプレイスライダー（ネイティブ range のつまみ／トラックは Tailwind ユーティリティでは表現できないため維持） */

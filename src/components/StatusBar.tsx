@@ -11,7 +11,7 @@ export function StatusBar({ status }: { status: StatusMessage | null }) {
         status ? status.color : "text-transparent"
       }`}
     >
-      {status ? status.text : "Ready"}
+      {status ? status.text : "準備完了"}
     </div>
   );
 }

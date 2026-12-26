@@ -1,26 +1,17 @@
 import type { CellRenderInfo } from "@/types";
-import {
-  getCellBackgroundClass,
-  getCellBorderClasses,
-  getFilledTextClasses,
-  getSelectionOutlineClasses,
-} from "@/utils/cellRender";
+import { getCellBackgroundClass, getFilledTextClasses } from "@/utils/cellRender";
 import { arePeers } from "@/utils/sudokuUnits";
 
+const BLOCK_SLOTS = [0, 1, 2] as const;
+
 /**
- * 盤面1マスの表示。盤面グリッド (SudokuBoard) からしか使われない
+ * 盤面1マスの表示。盤面 (SudokuBoard) からしか使われない
  * 内部部品のため、本ファイル内に留めて非公開（export しない）にする。
  *
- * 枠線・背景色・選択インジケーターはすべて「このdiv1つ」に対して描画する。
- * 以前は「枠線用の外側div」と「背景色・aspect-squareの内側div」に分かれており、
- * grid-cols-9 の列幅が1px単位でばらつく（9で割り切れない）ケースで
- * 内側の aspect-square が外側の枠線ボックスと僅かにズレる問題があったため、
- * 二重構造をやめて単一のボックスに統合した（サイズ決定は親の SudokuBoard 側で行う）。
+ * 選択中の枠は、線を除いたマスの内側（padding-box）いっぱいに ::before で描く。
+ * どの位置のマスでも、線を隠さず、四辺が同じ太さになる。
  *
- * 選択セルの強調は ring（box-shadow）ではなく outline + 負の outline-offset を使う。
- * 理由は getSelectionOutlineClasses のコメントを参照。なお3x3ブロックの太線は
- * このセル自身の border ではなく、親の SudokuBoard 側で独立したオーバーレイとして
- * 描画しており、全セルの border-box は常に均一（1pxの薄線のみ）になっている。
+ * 出現アニメーションは数字だけに付ける。マスに付けると、線や背景も一緒に動く。
  */
 function SudokuCell({
   info,
@@ -28,7 +19,7 @@ function SudokuCell({
   isSelected,
   isPeer,
   isSameValue,
-  borderClass,
+  lineClass,
   onClick,
 }: {
   info: CellRenderInfo;
@@ -36,29 +27,40 @@ function SudokuCell({
   isSelected: boolean;
   isPeer: boolean;
   isSameValue: boolean;
-  borderClass: string;
+  lineClass: string;
   onClick: () => void;
 }) {
   const isEmpty = info.value === 0;
-  const bgClass = getCellBackgroundClass(info.variant, info.isError, isSelected, isPeer, isSameValue);
-  const outlineClass = getSelectionOutlineClasses(isSelected);
+  const bgClass = getCellBackgroundClass(
+    info.variant,
+    info.isError,
+    isSelected,
+    isPeer,
+    isSameValue,
+    info.highlight,
+  );
+  const selectionClass = isSelected
+    ? "before:absolute before:inset-0 before:border-2 before:border-indigo-500 before:pointer-events-none"
+    : "";
 
   return (
     <div
       onClick={onClick}
-      className={`relative flex items-center justify-center ${bgClass} ${borderClass} select-none cursor-pointer text-[clamp(1.2rem,4vw,1.5rem)] ${
-        isEmpty ? "hover:bg-slate-50" : "animate-pop"
-      } ${getFilledTextClasses(info.variant, info.isError)} ${outlineClass}`}
+      className={`relative flex-1 min-w-0 flex items-center justify-center ${bgClass} ${lineClass} select-none cursor-pointer text-[clamp(1.2rem,4vw,1.5rem)] ${
+        isEmpty ? "hover:bg-slate-50" : ""
+      } ${getFilledTextClasses(info.variant, info.isError)} ${selectionClass}`}
     >
-      {!isEmpty && info.value}
+      {!isEmpty && <span className="animate-pop">{info.value}</span>}
       {isEmpty && showCandidates && info.candidates && info.candidates.length > 0 && (
         <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 pointer-events-none z-10">
           {Array.from({ length: 9 }, (_, i) => i + 1).map((num) => (
             <span
               key={num}
-              className="flex items-center justify-center text-[clamp(8px,2vw,10px)] leading-none text-slate-400"
+              className={`flex items-center justify-center text-[clamp(8px,2vw,10px)] leading-none ${
+                num === info.eliminatedCandidate ? "font-bold text-red-600 line-through" : "text-slate-400"
+              }`}
             >
-              {info.candidates!.includes(num) ? num : ""}
+              {info.candidates!.includes(num) || num === info.eliminatedCandidate ? num : ""}
             </span>
           ))}
         </div>
@@ -68,18 +70,17 @@ function SudokuCell({
 }
 
 /**
- * 9x9 の数独盤面グリッド全体。各マスの描画情報 (cellInfos) を受け取って
+ * 9x9 の数独盤面全体。各マスの描画情報 (cellInfos) を受け取って
  * 並べるだけで、盤面のロジック（候補計算・確定処理）は持たない。
  *
- * セル単位の aspect-square ではなく、盤面コンテナ全体を aspect-square にして
- * auto-rows-fr で9行を均等分割する。これにより各セルは Grid の stretch で
- * ぴったり同じ矩形になり、枠線・背景色・選択インジケーターの位置がズレない。
+ * 「段（3ブロック）> ブロック > 行 > マス」の入れ子にし、太線は段とブロックの、
+ * 細線は行とマスの border として、右側と下側だけに引く。線はどれも自分の場所を
+ * 持つので、線どうしや、線とマスの中身が重ならない。
  *
- * 3x3ブロックを区切る太線は、どのセルの border でもなく、盤面全体を覆う
- * 独立したオーバーレイ（4本の絶対配置div）として、セルとセルのちょうど境目
- * （1/3, 2/3 の位置）に描画する。こうすることで全セルの border-box が完全に
- * 均一になり、太線が「特定のセルの側面」に寄って選択インジケーターの見え方と
- * 食い違う問題が構造的に発生しなくなる。
+ * 各階層は grid の 1fr ではなく flex-1 で分ける。flex-basis が 0 の要素は、
+ * border を除いた残りを等分するため、線の太さが違っても81マスの内側が同じ大きさになる。
+ * 線を gap や背景色で作らないのは、画面の拡大率が125%や150%のときに、
+ * 太さが場所によって変わるため。border の太さは、どこでも同じ画素数に揃う。
  *
  * selectedCell を受け取り、選択セル本体・同じ行/列/ブロック(Peer)・
  * 同じ数字のセルをハイライトすることで、キーボード/マウスどちらの操作でも
@@ -96,34 +97,57 @@ export function SudokuBoard({
   selectedCell: number | null;
   onCellClick: (index: number) => void;
 }) {
+  // 手順の対象と根拠を見やすくするため、その間は選択セルに関連するハイライトを出さない
+  const isExplaining = cellInfos.some((info) => info.highlight !== undefined);
   const selectedValue = selectedCell !== null ? cellInfos[selectedCell].value : 0;
 
+  const renderCell = (index: number, lineClass: string) => {
+    const info = cellInfos[index];
+    const isSelected = index === selectedCell;
+    const isPeer = !isExplaining && !isSelected && selectedCell !== null && arePeers(index, selectedCell);
+    const isSameValue =
+      !isExplaining && !isSelected && selectedValue !== 0 && info.value === selectedValue;
+
+    return (
+      <SudokuCell
+        key={index}
+        info={info}
+        showCandidates={showCandidates}
+        isSelected={isSelected}
+        isPeer={isPeer}
+        isSameValue={isSameValue}
+        lineClass={lineClass}
+        onClick={() => onCellClick(index)}
+      />
+    );
+  };
+
   return (
-    <div className="relative grid grid-cols-9 auto-rows-fr aspect-square border-2 border-slate-700 bg-white mb-6 select-none">
-      {cellInfos.map((info, i) => {
-        const isSelected = i === selectedCell;
-        const isPeer = !isSelected && selectedCell !== null && arePeers(i, selectedCell);
-        const isSameValue = !isSelected && selectedValue !== 0 && info.value === selectedValue;
-
-        return (
-          <SudokuCell
-            key={i}
-            info={info}
-            showCandidates={showCandidates}
-            isSelected={isSelected}
-            isPeer={isPeer}
-            isSameValue={isSameValue}
-            borderClass={getCellBorderClasses(i)}
-            onClick={() => onCellClick(i)}
-          />
-        );
-      })}
-
-      {/* 3x3ブロック境界の太線（セルとは独立したオーバーレイ、クリックを妨げないよう pointer-events-none） */}
-      <div className="absolute inset-y-0 left-1/3 w-0.5 -translate-x-1/2 bg-slate-700 pointer-events-none" />
-      <div className="absolute inset-y-0 left-2/3 w-0.5 -translate-x-1/2 bg-slate-700 pointer-events-none" />
-      <div className="absolute inset-x-0 top-1/3 h-0.5 -translate-y-1/2 bg-slate-700 pointer-events-none" />
-      <div className="absolute inset-x-0 top-2/3 h-0.5 -translate-y-1/2 bg-slate-700 pointer-events-none" />
+    <div className="flex flex-col aspect-square border-2 border-slate-700 bg-white mb-6 select-none">
+      {BLOCK_SLOTS.map((band) => (
+        <div key={band} className={`flex-1 min-h-0 flex border-slate-700 ${band < 2 ? "border-b-2" : ""}`}>
+          {BLOCK_SLOTS.map((stack) => (
+            <div
+              key={stack}
+              className={`flex-1 min-w-0 flex flex-col border-slate-700 ${stack < 2 ? "border-r-2" : ""}`}
+            >
+              {BLOCK_SLOTS.map((row) => (
+                <div
+                  key={row}
+                  className={`flex-1 min-h-0 flex border-slate-300 ${row < 2 ? "border-b" : ""}`}
+                >
+                  {BLOCK_SLOTS.map((col) =>
+                    renderCell(
+                      (band * 3 + row) * 9 + stack * 3 + col,
+                      col < 2 ? "border-r border-slate-300" : "",
+                    ),
+                  )}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }

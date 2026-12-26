@@ -3,11 +3,11 @@ import type { Board, CellRenderInfo, CellVariant, SolutionStep, StatusMessage, S
 import {
   BOARD_SIZE,
   PRESET,
-  generateStepsWithSmartLogic,
   getAllSmartCandidates,
   isValidBoard,
   isValidPlacement,
 } from "@/utils/sudokuLogic";
+import { generateSolutionSteps } from "@/utils/solutionSteps";
 import { solveBoard } from "@/utils/solveBoard";
 import type { SolveStatus } from "@/utils/solveBoard";
 import { useKeyboardControl } from "./useKeyboardControl";
@@ -166,13 +166,19 @@ export function useSudokuBoard() {
       return;
     }
 
-    const steps = generateStepsWithSmartLogic(boardState, solution);
+    const steps = generateSolutionSteps(boardState, solution);
     setSolutionSteps(steps);
     setReplayActive(true);
     setReplayStep(steps.length);
     const { text, color } = SOLVED_MESSAGES[result];
     setStatus({ text: `${text} (${elapsed}ms)`, color });
   }, [boardState, hideReplay]);
+
+  /** リプレイで説明する手順。最初と、解き終わった盤面では null。 */
+  const currentStep =
+    replayActive && replayStep > 0 && replayStep < solutionSteps.length
+      ? solutionSteps[replayStep - 1]
+      : null;
 
   // Derived render state for the 81 cells, recomputed whenever inputs that affect
   // the visible board change (board contents, replay position, candidate visibility).
@@ -186,11 +192,21 @@ export function useSudokuBoard() {
       });
       for (let k = 0; k < replayStep; k++) {
         const s = solutionSteps[k];
+        if (s.kind === "eliminate") continue;
         tempBoard[s.index] = s.value;
-        methods.set(s.index, s.method);
+        methods.set(s.index, s.reason.type === "guess" ? "guess" : "logic");
       }
 
-      const candidatesMap = showCandidates ? getAllSmartCandidates(tempBoard) : [];
+      // 表示中の手順で除く数字は、除く前の候補の中で示す
+      const excluded = solutionSteps
+        .slice(0, replayStep)
+        .filter((s) => s.kind === "eliminate" && s !== currentStep);
+      const candidatesMap = showCandidates ? getAllSmartCandidates(tempBoard, excluded) : [];
+
+      const getHighlight = (index: number): CellRenderInfo["highlight"] => {
+        if (index === currentStep?.index) return "target";
+        return currentStep?.basis.includes(index) ? "basis" : undefined;
+      };
 
       return Array.from({ length: 81 }, (_, i) => {
         const val = tempBoard[i];
@@ -200,13 +216,16 @@ export function useSudokuBoard() {
             : methods.get(i) === "guess"
               ? "guess"
               : "logic";
-          return { value: val, candidates: null, variant, isError: false };
+          return { value: val, candidates: null, variant, isError: false, highlight: getHighlight(i) };
         }
         return {
           value: 0,
           candidates: showCandidates ? candidatesMap[i] ?? [] : null,
           variant: "empty",
           isError: false,
+          highlight: getHighlight(i),
+          eliminatedCandidate:
+            currentStep?.kind === "eliminate" && currentStep.index === i ? currentStep.value : undefined,
         };
       });
     }
@@ -225,7 +244,7 @@ export function useSudokuBoard() {
         isError,
       };
     });
-  }, [boardState, userInputIndices, replayActive, replayStep, solutionSteps, showCandidates]);
+  }, [boardState, userInputIndices, replayActive, replayStep, solutionSteps, currentStep, showCandidates]);
 
   return {
     cellInfos,

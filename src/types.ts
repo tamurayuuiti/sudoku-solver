@@ -15,14 +15,39 @@ export type Candidates = (number[] | null)[];
 //  Solving steps
 // ============================================================
 
-/** 1マスがどう確定したか。論理的解法 or 推測（バックトラック）。 */
+/** 1マスがどう確定したか。論理的解法 or 推測（理由を示せず、解答の数字を置いた）。 */
 export type StepMethod = "logic" | "guess";
 
-/** ソルバーが1マス確定させた履歴の1件。 */
+/** 候補を減らす手法。 */
+export type EliminationTechnique =
+  | "lockedCandidates"
+  | "nakedPairs"
+  | "nakedTriples"
+  | "contradiction";
+
+/** 仮に数字を入れて行き詰まった場所。入る数字がないマス、または入るマスがない数字。 */
+export type Conflict =
+  | { type: "cell"; index: number }
+  | { type: "digit"; unit: number; value: number };
+
+/** その手順が成り立つ理由。unit は getAllUnits() での番号。 */
+export type StepReason =
+  | { type: "nakedSingle"; via: EliminationTechnique[] }
+  | { type: "hiddenSingle"; unit: number; via: EliminationTechnique[] }
+  | { type: "contradiction"; conflict: Conflict; filledCount: number }
+  | { type: "guess" };
+
+/**
+ * 解法手順の1件。
+ * "place" は数字の確定、"eliminate" は「この数字は入らない」と分かったことを表す。
+ */
 export interface SolutionStep {
+  kind: "place" | "eliminate";
   index: number;
   value: number;
-  method: StepMethod;
+  reason: StepReason;
+  /** 根拠になるマス。 */
+  basis: number[];
 }
 
 // ============================================================
@@ -59,4 +84,8 @@ export interface CellRenderInfo {
   candidates: number[] | null;
   variant: CellVariant;
   isError: boolean;
+  /** 表示中の手順での役割。target は対象のマス、basis は根拠のマス。 */
+  highlight?: "target" | "basis";
+  /** 表示中の手順で「入らない」と分かった数字。 */
+  eliminatedCandidate?: number;
 }

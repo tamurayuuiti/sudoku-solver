@@ -1,4 +1,4 @@
-import type { Board, Candidates } from "@/types";
+import type { Board } from "@/types";
 
 // ============================================================
 //  Coordinate helpers
@@ -83,38 +83,4 @@ export function arePeers(a: number, b: number): boolean {
   const originA = blockOrigin(rowA, colA);
   const originB = blockOrigin(rowB, colB);
   return originA.startRow === originB.startRow && originA.startCol === originB.startCol;
-}
-
-/**
- * 指定セルから数字 num の候補を取り除く。取り除けた（実際に候補に含まれていた）
- * 場合は true を返す。Locked Candidates / Naked Subsets など、複数の候補消去系
- * ロジックで繰り返し使われている「候補から除外して変更有無を返す」パターンを
- * 1箇所にまとめたもの。
- */
-export function eliminateCandidate(candidates: Candidates, index: number, num: number): boolean {
-  const cell = candidates[index];
-  if (!cell || !cell.includes(num)) return false;
-  candidates[index] = cell.filter((n) => n !== num);
-  return true;
-}
-
-/**
- * targetIndices に含まれる各セルから、excludeIndices に含まれないもの限定で
- * num を候補から取り除く。Locked Candidates（ブロック内の対象外セルから除外）
- * のような「ある範囲から、除外リストを除いて一括消去する」処理を共通化する。
- * 1つでも変更があれば true を返す。
- */
-export function eliminateCandidateFromCells(
-  candidates: Candidates,
-  targetIndices: number[],
-  excludeIndices: number[],
-  num: number,
-): boolean {
-  let changed = false;
-  for (const idx of targetIndices) {
-    if (!excludeIndices.includes(idx) && eliminateCandidate(candidates, idx, num)) {
-      changed = true;
-    }
-  }
-  return changed;
 }

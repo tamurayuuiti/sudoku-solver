@@ -105,7 +105,7 @@ npm run lint
 - Delete / Backspace / 0 で入力を削除
 - 矢印キーで選択セルを移動
 - 「解く」でソルバーを実行
-- リプレイ機能で解法手順を確認。「Memo」を有効にすると各セルの候補数字を表示
+- リプレイ機能で解法手順とその理由を確認。「候補メモ」を有効にすると各セルの候補数字を表示
 
 ---
 
@@ -132,14 +132,19 @@ npm run lint
 
 採用している主な手法は以下の通りです。
 
-- Naked Single
-- Hidden Single
-- Locked Candidates
+- 唯一の数字（Naked Single）
+- 唯一のマス（Hidden Single）
+- 行・列とブロックの重なり（Locked Candidates）
   - Pointing
   - Claiming
-- Naked Pairs
-- Naked Triples
+- 2マスの組（Naked Pairs）
+- 3マスの組（Naked Triples）
+- 仮定と矛盾（仮に数字を入れて「唯一の数字」と「唯一のマス」だけで進め、行き詰まったらその数字を除く）
 - Backtracking
+
+### 解法リプレイ
+
+各手順の手法と理由を文章で示し、対象のマスと根拠のマスに色を付けます。上の手法で理由を示せないときだけ、解答の数字を置いて「推測」と表示します。
 
 ### 盤面データ
 
