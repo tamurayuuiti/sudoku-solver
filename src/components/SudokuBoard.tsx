@@ -89,6 +89,8 @@ function SudokuCell({
  * （1/3, 2/3 の位置）に描画する。こうすることで全セルの border-box が完全に
  * 均一になり、太線が「特定のセルの側面」に寄って選択インジケーターの見え方と
  * 食い違う問題が構造的に発生しなくなる。
+ * 太線は背景色ではなく border で引き、位置は transform ではなく calc で決める。
+ * 画面の拡大率が125%や150%のときも、画素の境目に揃って外枠と同じ太さになる。
  *
  * selectedCell を受け取り、選択セル本体・同じ行/列/ブロック(Peer)・
  * 同じ数字のセルをハイライトすることで、キーボード/マウスどちらの操作でも
@@ -132,10 +134,10 @@ export function SudokuBoard({
       })}
 
       {/* 3x3ブロック境界の太線（セルとは独立したオーバーレイ、クリックを妨げないよう pointer-events-none） */}
-      <div className="absolute inset-y-0 left-1/3 w-0.5 -translate-x-1/2 bg-slate-700 pointer-events-none" />
-      <div className="absolute inset-y-0 left-2/3 w-0.5 -translate-x-1/2 bg-slate-700 pointer-events-none" />
-      <div className="absolute inset-x-0 top-1/3 h-0.5 -translate-y-1/2 bg-slate-700 pointer-events-none" />
-      <div className="absolute inset-x-0 top-2/3 h-0.5 -translate-y-1/2 bg-slate-700 pointer-events-none" />
+      <div className="absolute inset-y-0 left-[calc(100%/3-1px)] border-l-2 border-slate-700 pointer-events-none" />
+      <div className="absolute inset-y-0 left-[calc(200%/3-1px)] border-l-2 border-slate-700 pointer-events-none" />
+      <div className="absolute inset-x-0 top-[calc(100%/3-1px)] border-t-2 border-slate-700 pointer-events-none" />
+      <div className="absolute inset-x-0 top-[calc(200%/3-1px)] border-t-2 border-slate-700 pointer-events-none" />
     </div>
   );
 }
