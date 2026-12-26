@@ -7,8 +7,7 @@ body {
   touch-action: manipulation;
 }
 
-/* セルの出現アニメーション。
-   forwards を付けると、終了後も transform が残ってマスの描画位置がずれ、境目の線が乱れる */
+/* 数字などの出現アニメーション */
 @keyframes pop-in {
   0% {
     transform: scale(0.8);

@@ -4,36 +4,6 @@ import type { CellRenderInfo, CellVariant } from "@/types";
 //  Cell rendering helpers (pure functions, no React dependency)
 // ============================================================
 
-/**
- * 9x9 grid の細線（セル同士の区切り）。太い3x3ブロック境界線はここでは描画しない
- * （SudokuBoard 側で盤面全体を覆う独立したオーバーレイとして描画する。理由は後述）。
- *
- * 以前は3x3ブロック境界だけ border-r-2/border-b-2 をそのセル自身に持たせていたが、
- * これだと border-box に太さが加算されるセルとされないセルが混在し、
- * セルごとに box の内側の余白が微妙に異なってしまっていた（box-sizing: border-box
- * のため外側サイズは揃うが、線の位置がセルの「片側」に寄っている状態）。
- * 選択セルの outline（getSelectionOutlineClasses）は border-box の外周を基準に
- * 描画されるため、この太さの違いが太枠線とoutlineの重なり方のズレとして
- * 視認できてしまっていた。
- *
- * 全セルの border を「1px の薄い線のみ」に統一することで、81マスすべての
- * border-box が完全に均一になり、この不整合が構造的に解消される。
- *
- * マスどうしの境目の線は、左側（上側）のマスだけが引く。両側のマスが引くと、
- * マスの幅が整数pxにならないときの丸めで、2本の線が離れたり重なったりして
- * 太さがばらつくため。盤面の外周は SudokuBoard の外枠が受け持つ。
- */
-export function getCellBorderClasses(index: number): string {
-  const col = index % 9;
-  const row = Math.floor(index / 9);
-  const classes: string[] = ["border-slate-300"];
-
-  if (col !== 8) classes.push("border-r");
-  if (row !== 8) classes.push("border-b");
-
-  return classes.join(" ");
-}
-
 /** 文字色のみを扱う。背景色は getCellBackgroundClass に一本化し、bg-* クラス同士の
  *  衝突（Tailwind はクラス記述順ではなく生成後の CSS 順で勝敗が決まるため事故りやすい）を避ける。 */
 export function getFilledTextClasses(variant: CellVariant, isError: boolean): string {
@@ -72,24 +42,4 @@ export function getCellBackgroundClass(
   if (variant === "logic") return "bg-green-50/40";
   if (variant === "guess") return "bg-orange-50/40";
   return "bg-white";
-}
-
-/**
- * 選択セルであることを示す枠線。
- *
- * 2px の outline を1pxだけ外側へ出し、マスの境目の真上に重ねる。境目の線は
- * 左側（上側）のマスだけが引くため、枠を border-box の内側に収めると、
- * 左と上にだけ隣のマスの細線が残り、四辺の見え方が揃わない。
- *
- * ring（box-shadow）ではなく outline を使うのは、辺ごとの border の有無によらず、
- * 常に border-box の外周を基準に同じ太さで描けるため。
- *
- * z-10 は、3x3ブロックの太線（SudokuBoard のオーバーレイ）と隣のマスより手前に
- * 描くため。太線の下になると、太線に接する辺だけ枠が細く見える。
- *
- * 同じ数字のセルへの副次的な枠線は、太いブロック境界の近くで視覚的なノイズに
- * なりやすいため廃止し、背景色の濃淡（getCellBackgroundClass）のみで示す。
- */
-export function getSelectionOutlineClasses(isSelected: boolean): string {
-  return isSelected ? "z-10 outline outline-2 outline-offset-[-1px] outline-indigo-500" : "";
 }
