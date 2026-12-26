@@ -77,19 +77,19 @@ export function getCellBackgroundClass(
 /**
  * 選択セルであることを示す枠線。
  *
- * この盤面は 3x3 ブロック境界だけ border-2（2px）、それ以外は border（1px）と
- * 辺によって枠線の太さが異なる。ring-inset（box-shadow）は「border-box から
- * 実際の border-width 分だけ内側 = padding-box」を基準に描画されるため、太い辺と
- * 細い辺とで内側への食い込み量が微妙に変わり、選択セルの四辺で太さが揃わず
- * ズレて見えてしまっていた。
+ * 2px の outline を1pxだけ外側へ出し、マスの境目の真上に重ねる。境目の線は
+ * 左側（上側）のマスだけが引くため、枠を border-box の内側に収めると、
+ * 左と上にだけ隣のマスの細線が残り、四辺の見え方が揃わない。
  *
- * outline + 負の outline-offset は border-width の違いに影響されず、常に
- * 「border-box の外周から一律◯px内側」を基準に描画されるため、辺ごとの太さが
- * 異なっていても均一な位置・太さで表示できる。
+ * ring（box-shadow）ではなく outline を使うのは、辺ごとの border の有無によらず、
+ * 常に border-box の外周を基準に同じ太さで描けるため。
+ *
+ * z-10 は、3x3ブロックの太線（SudokuBoard のオーバーレイ）と隣のマスより手前に
+ * 描くため。太線の下になると、太線に接する辺だけ枠が細く見える。
  *
  * 同じ数字のセルへの副次的な枠線は、太いブロック境界の近くで視覚的なノイズに
  * なりやすいため廃止し、背景色の濃淡（getCellBackgroundClass）のみで示す。
  */
 export function getSelectionOutlineClasses(isSelected: boolean): string {
-  return isSelected ? "outline outline-2 outline-offset-[-2px] outline-indigo-500" : "";
+  return isSelected ? "z-10 outline outline-2 outline-offset-[-1px] outline-indigo-500" : "";
 }
