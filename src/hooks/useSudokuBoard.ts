@@ -7,8 +7,9 @@ import {
   getAllSmartCandidates,
   isValidBoard,
   isValidPlacement,
-  solveBacktrack,
 } from "@/utils/sudokuLogic";
+import { solveBoard } from "@/utils/solveBoard";
+import type { SolveStatus } from "@/utils/solveBoard";
 import { useKeyboardControl } from "./useKeyboardControl";
 
 /** 初期選択セル（盤面中央）。ページを開いた直後からキーボード操作をすぐ使えるようにするため。 */
@@ -16,6 +17,13 @@ const DEFAULT_SELECTED_CELL = 40;
 
 /** 計算を打ち切るまでの秒数。計算中は画面が止まるため、長く待たせない値にする。 */
 const SOLVE_TIME_LIMIT_SEC = 3;
+
+/** 解が1つ以上見つかったときの表示。 */
+const SOLVED_MESSAGES: Record<Exclude<SolveStatus, "unsolvable">, StatusMessage> = {
+  unique: { text: "完了！", color: "text-green-600" },
+  multiple: { text: "完了！解は複数あります", color: "text-orange-500" },
+  timeout: { text: "完了！他の解は未確認です", color: "text-orange-500" },
+};
 
 /** 盤面に矛盾が残っていれば警告を、なければ null を返す。 */
 function getConflictStatus(board: Board): StatusMessage | null {
@@ -145,25 +153,25 @@ export function useSudokuBoard() {
       return;
     }
 
-    const initialBoard = [...boardState];
-    const solveBoard = [...boardState];
-
     const startTime = performance.now();
-    const result = solveBacktrack(solveBoard, SOLVE_TIME_LIMIT_SEC * 1000);
-    const endTime = performance.now();
-    const elapsed = (endTime - startTime).toFixed(2);
+    const { status: result, solution } = solveBoard(boardState, SOLVE_TIME_LIMIT_SEC * 1000);
+    const elapsed = (performance.now() - startTime).toFixed(2);
 
-    if (result === "solved") {
-      const steps = generateStepsWithSmartLogic(initialBoard, solveBoard);
-      setSolutionSteps(steps);
-      setReplayActive(true);
-      setReplayStep(steps.length);
-      setStatus({ text: `完了！ (${elapsed}ms)`, color: "text-green-600" });
-    } else if (result === "timeout") {
-      setStatus({ text: `${SOLVE_TIME_LIMIT_SEC}秒以内に解けませんでした`, color: "text-orange-500" });
-    } else {
+    if (result === "unsolvable") {
       setStatus({ text: `解なし (${elapsed}ms)`, color: "text-orange-500" });
+      return;
     }
+    if (solution === null) {
+      setStatus({ text: `${SOLVE_TIME_LIMIT_SEC}秒以内に解けませんでした`, color: "text-orange-500" });
+      return;
+    }
+
+    const steps = generateStepsWithSmartLogic(boardState, solution);
+    setSolutionSteps(steps);
+    setReplayActive(true);
+    setReplayStep(steps.length);
+    const { text, color } = SOLVED_MESSAGES[result];
+    setStatus({ text: `${text} (${elapsed}ms)`, color });
   }, [boardState, hideReplay]);
 
   // Derived render state for the 81 cells, recomputed whenever inputs that affect

@@ -30,14 +30,6 @@ export const PRESET: Board = [
 
 const UNITS = getAllUnits();
 
-/** 各マスが属する行・列・ブロックの、UNITS 内での番号。 */
-const CELL_UNITS = Array.from({ length: BOARD_SIZE }, (_, index) =>
-  UNITS.flatMap((unit, u) => (unit.includes(index) ? [u] : [])),
-);
-
-/** ビット列に含まれる数字の個数の早見表。 */
-const DIGIT_COUNTS = Array.from({ length: 512 }, (_, mask) => digitsOf(mask).length);
-
 export function isValidMove(board: Board, index: number, num: number): boolean {
   const row = Math.floor(index / 9);
   const col = index % 9;
@@ -239,113 +231,6 @@ export function getAllSmartCandidates(board: Board): Candidates {
     }
   }
   return candidates;
-}
-
-/** 探索で次に試す「どのマスにどの数字を入れるか」の1手。 */
-interface Move {
-  index: number;
-  value: number;
-}
-
-/** 1〜9すべてを表すビット列。数字 n は `1 << (n - 1)` のビットに対応する。 */
-const ALL_DIGITS = 0b111111111;
-
-/** ビット列に含まれる数字を昇順に列挙する。 */
-function digitsOf(mask: number): number[] {
-  const digits: number[] = [];
-  for (let n = 1; n <= 9; n++) {
-    if (mask & (1 << (n - 1))) digits.push(n);
-  }
-  return digits;
-}
-
-/** 各マスに入る数字をビット列で求める。入力済みのマスは 0。 */
-function getCandidateMasks(board: Board): number[] {
-  const unitMasks = UNITS.map((unit) =>
-    unit.reduce((used, index) => (board[index] === 0 ? used : used | (1 << (board[index] - 1))), 0),
-  );
-  return board.map((value, index) => {
-    if (value !== 0) return 0;
-    const [row, col, block] = CELL_UNITS[index];
-    return ALL_DIGITS & ~(unitMasks[row] | unitMasks[col] | unitMasks[block]);
-  });
-}
-
-/**
- * 次に試す手を、選択肢が少ない箇所から選ぶ。
- * 「1マスに入る数字」に加えて「行・列・ブロック内で1つの数字が入るマス」も調べる。
- * 戻り値はどれか1つが必ず正しい手の一覧。空配列なら、この盤面に解はない。
- */
-function findBranchMoves(board: Board, masks: number[]): Move[] {
-  let bestCell = -1;
-  let bestCount = 10;
-  for (let index = 0; index < BOARD_SIZE; index++) {
-    if (board[index] !== 0) continue;
-    const count = DIGIT_COUNTS[masks[index]];
-    if (count === 0) return [];
-    if (count < bestCount) {
-      bestCount = count;
-      bestCell = index;
-    }
-  }
-
-  let bestPlaces: Move[] | null = null;
-  for (const unit of UNITS) {
-    // 入るマスが1つ以上、2つ以上、3つ以上ある数字
-    let once = 0;
-    let twice = 0;
-    let thrice = 0;
-    let placed = 0;
-    for (const index of unit) {
-      if (board[index] !== 0) placed |= 1 << (board[index] - 1);
-      const mask = masks[index];
-      thrice |= twice & mask;
-      twice |= once & mask;
-      once |= mask;
-    }
-    if ((once | placed) !== ALL_DIGITS) return [];
-
-    const single = once & ~twice;
-    const double = twice & ~thrice;
-    const target = bestCount > 1 && single ? single : bestCount > 2 ? double : 0;
-    if (target) {
-      const [value] = digitsOf(target);
-      bestPlaces = unit
-        .filter((index) => masks[index] & (1 << (value - 1)))
-        .map((index) => ({ index, value }));
-      bestCount = bestPlaces.length;
-    }
-  }
-
-  return bestPlaces ?? digitsOf(masks[bestCell]).map((value) => ({ index: bestCell, value }));
-}
-
-/** 解けた / 解がない / 時間内に終わらなかった */
-export type SolveResult = "solved" | "unsolvable" | "timeout";
-
-function search(board: Board, deadline: number): SolveResult {
-  if (!board.includes(0)) return "solved";
-  if (performance.now() > deadline) return "timeout";
-
-  for (const { index, value } of findBranchMoves(board, getCandidateMasks(board))) {
-    board[index] = value;
-    const result = search(board, deadline);
-    if (result === "solved") return result;
-    board[index] = 0;
-    if (result === "timeout") return result;
-  }
-  return "unsolvable";
-}
-
-/**
- * 盤面を解く。解けた場合は `board` に解を書き込み、それ以外は元のまま残す。
- *
- * 空きマスを先頭から順に試すと、盤面によっては計算が終わらず画面が固まるため、
- * 選択肢が少ない箇所から試す。それでも長くかかる盤面がまれにあるので、
- * `timeLimitMs` を過ぎたら打ち切る。
- */
-export function solveBacktrack(board: Board, timeLimitMs = Infinity): SolveResult {
-  return search(board, performance.now() + timeLimitMs);
 }
 
 /** Hidden Single: mutates board + steps if found. Returns true if a step was applied. */
