@@ -1,11 +1,11 @@
-import type { CellRenderInfo } from "../types";
+import type { CellRenderInfo } from "@/types";
 import {
   getCellBackgroundClass,
   getCellBorderClasses,
   getFilledTextClasses,
   getSelectionOutlineClasses,
-} from "../utils/cellRender";
-import { arePeers } from "../utils/sudokuUnits";
+} from "@/utils/cellRender";
+import { arePeers } from "@/utils/sudokuUnits";
 
 /**
  * 盤面1マスの表示。盤面グリッド (SudokuBoard) からしか使われない

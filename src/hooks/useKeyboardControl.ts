@@ -26,8 +26,8 @@ interface UseKeyboardControlParams {
  * リプレイパネルの range/checkbox など、他の input 要素にフォーカスがある間や
  * 修飾キー（Cmd/Ctrl/Alt）押下時はブラウザ標準の挙動を優先し、盤面操作としては扱わない。
  * マウス操作（セルクリックでの選択・入力）とは、selectedCell と入力処理（onInputValue）を
- * useSudokuBoard 側で共有することで自然に共存する——クリックは選択とペイントを同時に行い、
- * キーボードは選択移動と入力を独立して行える。
+ * useSudokuBoard 側で共有することで自然に共存する——クリックは選択と空きマスへの入力を行い、
+ * キーボードは選択移動と入力（入力済みマスの上書きを含む）を独立して行える。
  */
 export function useKeyboardControl({ selectedCell, setSelectedCell, onInputValue }: UseKeyboardControlParams) {
   useEffect(() => {

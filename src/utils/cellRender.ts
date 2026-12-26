@@ -1,4 +1,4 @@
-import type { CellVariant } from "../types";
+import type { CellVariant } from "@/types";
 
 // ============================================================
 //  Cell rendering helpers (pure functions, no React dependency)

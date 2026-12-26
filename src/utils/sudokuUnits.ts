@@ -1,4 +1,4 @@
-import type { Board, Candidates } from "../types";
+import type { Board, Candidates } from "@/types";
 
 // ============================================================
 //  Coordinate helpers
