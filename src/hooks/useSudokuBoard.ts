@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import type { Board, CellRenderInfo, CellVariant, SolutionStep, StatusMessage, StepMethod } from "../types";
+import type { Board, CellRenderInfo, CellVariant, SolutionStep, StatusMessage, StepMethod } from "@/types";
 import {
   BOARD_SIZE,
   PRESET,
@@ -8,11 +8,19 @@ import {
   isValidBoard,
   isValidPlacement,
   solveBacktrack,
-} from "../utils/sudokuLogic";
+} from "@/utils/sudokuLogic";
 import { useKeyboardControl } from "./useKeyboardControl";
 
 /** 初期選択セル（盤面中央）。ページを開いた直後からキーボード操作をすぐ使えるようにするため。 */
 const DEFAULT_SELECTED_CELL = 40;
+
+/** 計算を打ち切るまでの秒数。計算中は画面が止まるため、長く待たせない値にする。 */
+const SOLVE_TIME_LIMIT_SEC = 3;
+
+/** 盤面に矛盾が残っていれば警告を、なければ null を返す。 */
+function getConflictStatus(board: Board): StatusMessage | null {
+  return isValidBoard(board) ? null : { text: "矛盾があります", color: "text-red-500" };
+}
 
 /**
  * 数独盤面の状態・ユーザー操作・ソルバー実行・リプレイ表示までを
@@ -57,25 +65,29 @@ export function useSudokuBoard() {
           nextSet.delete(index);
           return nextSet;
         });
-        setStatus(null);
       } else {
         setUserInputIndices((prev) => new Set(prev).add(index));
-        if (!isValidPlacement(next, index, value)) {
-          setStatus({ text: "矛盾があります", color: "text-red-500" });
-        } else {
-          setStatus(null);
-        }
       }
+      // 変更したマスだけでなく盤面全体を見て、別のマスに残る矛盾の警告を消さないようにする。
+      setStatus(getConflictStatus(next));
     },
     [replayActive, hideReplay, boardState],
   );
 
+  /**
+   * クリックは選択を基本とし、空きマスへの入力と、消去ツールでの消去だけを行う。
+   * 入力済みのマスは上書きせず、解答の表示中は盤面を変更しない。
+   */
   const handleCellClick = useCallback(
     (index: number) => {
       setSelectedCell(index);
-      setCellValue(index, selectedTool);
+      if (replayActive) return;
+
+      const isErasing = selectedTool === 0;
+      const isEmpty = boardState[index] === 0;
+      if (isErasing !== isEmpty) setCellValue(index, selectedTool);
     },
-    [setCellValue, selectedTool],
+    [replayActive, boardState, setCellValue, selectedTool],
   );
 
   /**
@@ -120,9 +132,9 @@ export function useSudokuBoard() {
 
   const clearSolutionOnly = useCallback(() => {
     setBoardState((prev) => prev.map((v, i) => (userInputIndices.has(i) ? v : 0)));
-    setStatus(null);
+    setStatus(getConflictStatus(boardState));
     hideReplay();
-  }, [userInputIndices, hideReplay]);
+  }, [boardState, userInputIndices, hideReplay]);
 
   const runSolver = useCallback(() => {
     setStatus(null);
@@ -137,16 +149,18 @@ export function useSudokuBoard() {
     const solveBoard = [...boardState];
 
     const startTime = performance.now();
-    const solved = solveBacktrack(solveBoard);
+    const result = solveBacktrack(solveBoard, SOLVE_TIME_LIMIT_SEC * 1000);
     const endTime = performance.now();
     const elapsed = (endTime - startTime).toFixed(2);
 
-    if (solved) {
+    if (result === "solved") {
       const steps = generateStepsWithSmartLogic(initialBoard, solveBoard);
       setSolutionSteps(steps);
       setReplayActive(true);
       setReplayStep(steps.length);
       setStatus({ text: `完了！ (${elapsed}ms)`, color: "text-green-600" });
+    } else if (result === "timeout") {
+      setStatus({ text: `${SOLVE_TIME_LIMIT_SEC}秒以内に解けませんでした`, color: "text-orange-500" });
     } else {
       setStatus({ text: `解なし (${elapsed}ms)`, color: "text-orange-500" });
     }
