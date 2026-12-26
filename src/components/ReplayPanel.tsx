@@ -25,13 +25,13 @@ export function ReplayPanel({
     <div className="mb-6 bg-slate-50 p-4 rounded-lg border border-slate-200 transition-all animate-pop">
       <div className="flex justify-between items-center mb-3">
         <div className="text-xs font-bold text-slate-500 flex items-center">
-          REPLAY
+          リプレイ
           <span className="ml-2 text-indigo-600 font-mono bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">
             {replayStep} / {steps.length}
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Memo</span>
+          <span className="text-[10px] text-slate-500 font-bold tracking-wider">候補メモ</span>
           <label className="relative inline-flex items-center cursor-pointer">
             <input
               type="checkbox"
